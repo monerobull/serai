@@ -236,6 +236,8 @@ const DB_CACHE_MB_VAR: &str = "SERAI_DB_CACHE_MB";
 const DEFAULT_DB_CACHE_MB: usize = 256;
 /// Below this, the node would thrash its own cache; a typo such as `1` is refused, not run.
 const MIN_DB_CACHE_MB: usize = 64;
+/// Above this (16 GiB), a typo such as an extra zero is refused, not taken as the machine's memory.
+const MAX_DB_CACHE_MB: usize = 16_384;
 
 /// The database cache in MiB, from `SERAI_DB_CACHE_MB`'s value (`None` when it isn't set).
 fn db_cache_mb(value: Option<&str>) -> Result<usize, String> {
@@ -247,6 +249,9 @@ fn db_cache_mb(value: Option<&str>) -> Result<usize, String> {
     .map_err(|_| format!("{DB_CACHE_MB_VAR}={value} isn't a whole number of MiB"))?;
   if mb < MIN_DB_CACHE_MB {
     Err(format!("{DB_CACHE_MB_VAR}={mb} is under {MIN_DB_CACHE_MB} MiB"))?;
+  }
+  if mb > MAX_DB_CACHE_MB {
+    Err(format!("{DB_CACHE_MB_VAR}={mb} is over {MAX_DB_CACHE_MB} MiB"))?;
   }
   Ok(mb)
 }
@@ -549,6 +554,7 @@ mod tests {
   fn the_database_cache_is_the_variable_when_set() {
     assert_eq!(db_cache_mb(Some("1024")), Ok(1024));
     assert_eq!(db_cache_mb(Some(" 64 ")), Ok(64));
+    assert_eq!(db_cache_mb(Some("16384")), Ok(16_384));
   }
 
   #[test]
@@ -557,5 +563,7 @@ mod tests {
     assert!(db_cache_mb(Some("-1")).is_err());
     assert!(db_cache_mb(Some("63")).is_err());
     assert!(db_cache_mb(Some("0")).is_err());
+    assert!(db_cache_mb(Some("16385")).is_err());
+    assert!(db_cache_mb(Some("1000000")).is_err());
   }
 }
